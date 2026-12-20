@@ -5,7 +5,7 @@ import csv, io, re
 from fastapi import FastAPI, Depends, HTTPException, Response, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func, inspect
+from sqlalchemy import func, inspect, text
 from sqlalchemy.exc import IntegrityError
 from .config import get_settings
 from .db import Base, engine, get_db, SessionLocal
@@ -175,7 +175,9 @@ def startup():
     finally: db.close()
 
 @app.get("/api/health")
-def health(): return {"ok":True}
+def health(db: Session=Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    return {"ok":True,"database":"ok"}
 
 @app.post("/api/client/login")
 def client_login(payload: ClientLogin, db: Session=Depends(get_db)):
