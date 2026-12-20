@@ -29,6 +29,7 @@ app = FastAPI(title="Private API", version="1.1.0", docs_url=None, redoc_url=Non
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 STATUSES = ["received","reviewed","awaiting_payment","paid","supplier_ordered","supplier_received","ready","delivered","cancelled"]
+ACTIVE_ORDER_STATUSES = {"received","reviewed","awaiting_payment","paid","supplier_ordered","supplier_received","ready"}
 CLIENT_EDITABLE_STATUSES = {"received","reviewed","awaiting_payment","paid"}
 STATUS_LABELS = {
     "received":"Recibido","reviewed":"Revisado","awaiting_payment":"Esperando pago","paid":"Pagado",
@@ -670,10 +671,11 @@ def patch_order(order_id:int,payload:OrderAdminPatch,background_tasks:Background
 @app.get("/api/admin/metrics",dependencies=[Depends(require_admin)])
 def metrics(db: Session=Depends(get_db)):
     customer_orders=db.query(Order).options(joinedload(Order.items)).filter(
-        Order.status!="cancelled", Order.order_type=="customer"
+        Order.status.in_(ACTIVE_ORDER_STATUSES),
+        Order.order_type=="customer"
     ).all()
     supplier_orders=db.query(Order).options(joinedload(Order.items)).filter(
-        Order.status!="cancelled"
+        Order.status.in_(ACTIVE_ORDER_STATUSES)
     ).all()
 
     sales=sum(sum(money(i.line_total_sale) for i in o.items) for o in customer_orders)
@@ -686,6 +688,7 @@ def metrics(db: Session=Depends(get_db)):
     net_result=sales-supplier_cost
 
     return {
+        "scope":"active",
         "orders":len(customer_orders),
         "sales":sales,
         "cost":sales_cost,
